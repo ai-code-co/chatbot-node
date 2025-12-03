@@ -16,12 +16,12 @@ export async function extractTextFromFile(file) {
   let loader = null;
 
   try {
-    if (mimetype === "application/pdf") loader = new PDFLoader(new Blob([buffer]));
-    else if (mimetype.includes("word")) loader = new DocxLoader(new Blob([buffer]));
-    else if (mimetype.includes("presentation")) loader = new PPTXLoader(new Blob([buffer]));
-    else if (mimetype === "text/plain") loader = new TextLoader(new Blob([buffer]));
-    else if (mimetype === "application/json") loader = new JSONLoader(new Blob([buffer]));
-    else if (mimetype.includes("csv")) loader = new CSVLoader(new Blob([buffer]), { columns: true });
+    if (mimetype === "application/pdf") loader = new PDFLoader(new Blob([new Uint8Array(buffer)]));
+    else if (mimetype.includes("word")) loader = new DocxLoader(new Blob([new Uint8Array(buffer)]));
+    else if (mimetype.includes("presentation")) loader = new PPTXLoader(new Blob([new Uint8Array(buffer)]));
+    else if (mimetype === "text/plain") loader = new TextLoader(new Blob([new Uint8Array(buffer)]));
+    else if (mimetype === "application/json") loader = new JSONLoader(new Blob([new Uint8Array(buffer)]));
+    else if (mimetype.includes("csv")) loader = new CSVLoader(new Blob([new Uint8Array(buffer)]), { columns: true });
     else return "[Unsupported file type]";
 
     const docs = await loader.load();

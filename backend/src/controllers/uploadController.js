@@ -9,6 +9,8 @@ export async function handleUpload(req, res) {
 
   try {
     const files = req.files || [];
+    req.app.locals.recentFiles = req.app.locals.recentFiles || {};
+    const recentFiles = req.app.locals.recentFiles;
     console.log("📎 Files received:", files.length);
 
     if (!files.length)
@@ -33,7 +35,15 @@ export async function handleUpload(req, res) {
       // Add to chat history
       await saveChatTurn(null, null, docId, "file", file.originalname);
 
+      recentFiles[req.ip] = {
+        filename: file.originalname,
+        mimetype: file.mimetype,
+        base64: file.buffer.toString("base64")
+      };
+
       results.push({ filename: file.originalname, documentId: docId });
+
+      console.log("📦 Stored recent file for immediate actions:", recentFiles[req.ip]);
     }
 
     return res.json({ success: true, results });

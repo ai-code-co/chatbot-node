@@ -5,6 +5,7 @@ import { ChatOpenAI } from "@langchain/openai";
 import { HumanMessage, AIMessage } from "@langchain/core/messages";
 import { saveChatTurn, getChatHistory, getLastFileUploadEntry } from "../services/chatHistory.js";
 import db from "../memory/firestore.js";
+import { getGmailTools } from "../tools/gmailTools.js";
 
 console.log("📁 langchainFunction.js loaded");
 
@@ -36,6 +37,29 @@ const detectDocIntent = async (msg) => {
   }
 };
 
+const detectGmailIntent = (msg) => {
+  if (!msg) return false;
+  const lower = msg.toLowerCase();
+  return (
+    lower.includes("read email") ||
+    lower.includes("search email") ||
+    lower.includes("gmail") ||
+    lower.includes("check inbox")
+  );
+};
+
+const extractSendEmailParams = (text) => {
+  const toMatch = text.match(/to\s+([\w.-]+@[\w.-]+\.\w+)/i);
+  const subjectMatch = text.match(/subject\s+"([^"]+)"/i);
+  const bodyMatch = text.match(/body\s+"([^"]+)"/i);
+
+  return {
+    to: toMatch?.[1] || "",
+    subject: subjectMatch?.[1] || "",
+    body: bodyMatch?.[1] || ""
+  };
+};
+
 const model = new ChatOpenAI({
   apiKey: process.env.OPENAI_API_KEY,
   modelName: "gpt-4o",
@@ -45,6 +69,33 @@ const model = new ChatOpenAI({
 const langChain = async (req, res) => {
   try {
     const userMessage = req.body.message;
+
+    /** --- SEND ATTACHMENT IN SAME PROMPT --- */
+    const recentFiles = req.app.locals.recentFiles || {};
+    const recent = recentFiles[req.ip];
+
+    if (recent && userMessage.toLowerCase().includes("send") && userMessage.toLowerCase().includes("file")) {
+      const tools = getGmailTools();
+      const attachTool = tools.find(t => t.name === "gmail_send_attachment");
+
+      const toMatch = userMessage.match(/to\s+([\w.-]+@[\w.-]+\.\w+)/i);
+      if (!toMatch) {
+        return res.status(200).send("I could not detect who to send the file to.");
+      }
+
+      const emailObj = {
+        to: toMatch[1],
+        subject: "Attached file",
+        body: "Here is the file you uploaded.",
+        filename: recent.filename,
+        base64: recent.base64
+      };
+
+      const result = await attachTool._call(JSON.stringify(emailObj));
+      await saveChatTurn(userMessage, result, null, "gmail-attachment");
+      return res.status(200).send(result);
+    }
+
     console.log("📩 Incoming user message:", userMessage);
 
     if (!userMessage)
@@ -70,8 +121,146 @@ const langChain = async (req, res) => {
     let promptMessages = [...historyMessages];
 
     // Check intent
-    const isDocumentQuery = await detectDocIntent(userMessage);
+    const simpleDocKeywords = ["file", "document", "pdf", "doc", "uploaded"];
+    const simpleDocIntent = simpleDocKeywords.some(k =>
+      userMessage.toLowerCase().includes(k)
+    );
+    const isDocumentQuery = simpleDocIntent || await detectDocIntent(userMessage);
+    const isGmailQuery = detectGmailIntent(userMessage);
+    const isConfirm = userMessage.trim().toLowerCase() === "confirm";
     console.log("🧠 Detected document intent:", isDocumentQuery);
+    console.log("📧 Gmail intent:", isGmailQuery);
+
+    if (isGmailQuery || isConfirm) {
+      try {
+        const tools = getGmailTools();
+        console.log("📧 Gmail handler engaged");
+
+        // Confirmation Logic
+        global.pendingEmails = global.pendingEmails || new Map();
+        global.conversationMemory = global.conversationMemory || new Map();
+        const id = "global-session";
+
+        const lowerMsg = userMessage.toLowerCase();
+
+        // Handle confirmation
+        if (lowerMsg.trim() === "confirm") {
+          if (!global.pendingEmails.has(id)) {
+            const msg = "There is no email waiting for confirmation.";
+            await saveChatTurn(userMessage, msg, null, "gmail");
+            return res.status(200).send(msg);
+          }
+
+          const emailObj = global.pendingEmails.get(id);
+
+          if (emailObj.mode === "draft") {
+            const draftTool = tools.find(t => t.name === "gmail_create_draft");
+            const result = await draftTool._call(JSON.stringify(emailObj));
+            global.pendingEmails.delete(id);
+            await saveChatTurn(userMessage, "Draft saved successfully.", null, "gmail");
+            return res.status(200).send("Draft saved successfully.");
+          }
+
+          if (emailObj.mode === "send") {
+            const sendTool = tools.find(t => t.name === "gmail_send_message");
+            const result = await sendTool._call(JSON.stringify(emailObj));
+            global.pendingEmails.delete(id);
+            await saveChatTurn(userMessage, "Email sent successfully.", null, "gmail");
+            return res.status(200).send("Email sent successfully.");
+          }
+        }
+
+        // Powerful parsing
+        const extractEmailDetails = (text) => {
+          const toMatch = text.match(/to\s+([\w.-]+@[\w.-]+\.\w+)/i);
+          const subjectMatch = text.match(/subject\s+"([^"]+)"/i);
+          const bodyMatch = text.match(/body\s+"([^"]+)"/i);
+
+          return {
+            to: toMatch?.[1] || "",
+            subject: subjectMatch?.[1] || "",
+            body: bodyMatch?.[1] || ""
+          };
+        };
+
+        // SEARCH inbox
+        if (
+          lowerMsg.includes("search") ||
+          lowerMsg.includes("find") ||
+          lowerMsg.includes("look for") ||
+          lowerMsg.includes("check inbox")
+        ) {
+          let gmailQuery = userMessage;
+
+          const fromMatch = userMessage.match(/search\s+emails?\s+from\s+([^\s]+)/i);
+          if (fromMatch) gmailQuery = `from:${fromMatch[1]}`;
+
+          const subjectMatch = userMessage.match(/search\s+subject\s+(.+)/i);
+          if (subjectMatch) gmailQuery = `subject:${subjectMatch[1].trim()}`;
+
+          const searchTool = tools.find(t => t.name === "gmail_search");
+          const result = await searchTool._call(gmailQuery);
+          await saveChatTurn(userMessage, result, null, "gmail-search");
+          return res.status(200).send(result);
+        }
+
+        // READ EMAIL (full)
+        if (
+          lowerMsg.includes("read email") ||
+          lowerMsg.includes("open email") ||
+          lowerMsg.includes("latest email")
+        ) {
+          const searchTool = tools.find(t => t.name === "gmail_search");
+          const getTool = tools.find(t => t.name === "gmail_get_message");
+
+          const listResult = await searchTool._call("in:inbox");
+
+          const lines = listResult.split("\n");
+          const ids = lines.slice(0, 10).map(line => {
+            const match = line.match(/\(([A-Za-z0-9_-]+)\)$/);
+            return match ? match[1] : null;
+          }).filter(Boolean);
+
+          let finalOutput = "";
+          for (const id of ids) {
+            const fullMail = await getTool._call(id);
+            const parsed = JSON.parse(fullMail);
+            finalOutput +=
+              `📧 Subject: ${parsed.subject}\n` +
+              `👤 From: ${parsed.from}\n` +
+              `📅 Date: ${parsed.date}\n\n`;
+          }
+
+          await saveChatTurn(userMessage, finalOutput, null, "gmail-read");
+          return res.status(200).send(finalOutput);
+        }
+
+        // SEND or DRAFT email (prepare + confirm)
+        const emailObj = extractEmailDetails(userMessage);
+
+        if (!emailObj.to || !emailObj.body) {
+          const msg = "I detected an email task, but couldn't understand the recipient or content.";
+          await saveChatTurn(userMessage, msg, null, "gmail");
+          return res.status(200).send(msg);
+        }
+
+        emailObj.mode = lowerMsg.includes("send") ? "send" : "draft";
+
+        global.pendingEmails.set(id, emailObj);
+
+        const confirmationMsg =
+          emailObj.mode === "draft"
+            ? `I prepared this draft:\n\nTo: ${emailObj.to}\nSubject: ${emailObj.subject || "(none)"}\nBody: ${emailObj.body}\n\nType "confirm" to save the draft.`
+            : `I prepared this email:\n\nTo: ${emailObj.to}\nSubject: ${emailObj.subject || "(none)"}\nBody: ${emailObj.body}\n\nType "confirm" to send the email.`;
+
+        await saveChatTurn(userMessage, confirmationMsg, null, "gmail");
+        return res.status(200).send(confirmationMsg);
+
+      } catch (err) {
+        console.log("❌ Gmail handler error:", err);
+        return res.status(500).json({ error: "Gmail operation failed" });
+      }
+    }
 
     let selectedDoc = null;
 
