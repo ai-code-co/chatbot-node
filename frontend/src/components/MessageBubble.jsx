@@ -4,7 +4,7 @@ const MessageBubble = ({ sender, text, filename }) => {
   return (
     <div
       className={`
-        max-w-xs p-3 rounded-2xl shadow-md 
+        max-w-xs p-3 bg-white rounded-2xl shadow-md 
         ${isUser 
           ? "glass-dark text-black self-end ml-auto" 
           : "glass text-black"

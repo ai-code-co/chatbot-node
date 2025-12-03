@@ -40,7 +40,7 @@ async function main() {
     output: process.stdout,
   });
 
-  rl.question("\n👉 Paste the code from Google: ", async (code) => {
+  rl.question("\n Paste the code from Google: ", async (code) => {
     try {
       const { tokens } = await oAuth2Client.getToken(code);
 

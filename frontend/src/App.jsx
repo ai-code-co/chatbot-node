@@ -52,14 +52,14 @@ const App = () => {
   };
 
   return (
-    <div className="h-screen w-full bg-gray-100 flex flex-col">
+    <div className="h-screen w-full bg-gray-300 flex flex-col">
 
       <div className="p-4 bg-blue-600 text-white font-bold text-xl">
         LangChain Memory Chatbot
       </div>
 
 
-      <div className="flex-1 overflow-y-scroll p-4 space-y-3 flex flex-col">
+      <div className="flex-1  overflow-y-scroll p-4 space-y-3 flex flex-col">
         {messages.map((m, idx) => (
           <MessageBubble
             key={idx}

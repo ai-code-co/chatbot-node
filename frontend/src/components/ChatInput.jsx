@@ -18,7 +18,7 @@ const ChatInput = ({ onSend }) => {
   };
 
   return (
-    <div className="p-4 flex flex-col gap-2 bg-transparent">
+    <div className="p-4 b flex shadow-2xl flex-col gap-2 bg-transparent">
 
       {/* Show selected files */}
       {files.length > 0 && (
@@ -32,7 +32,7 @@ const ChatInput = ({ onSend }) => {
       )}
 
       {/* Input Row */}
-      <div className="flex gap-2 items-center glass-input px-3 py-2 rounded-2xl shadow-lg">
+      <div className="flex gap-2 bg-white/40 items-center glass-input px-3 py-2 rounded-2xl shadow-lg">
 
         {/* Add File Button */}
         <button
@@ -53,7 +53,7 @@ const ChatInput = ({ onSend }) => {
         {/* Message Input */}
         <input
           type="text"
-          className="flex-1 glass-input px-3 py-2 rounded-xl focus:outline-none"
+          className="flex-1 glass-input shadow px-3 py-2 rounded-xl focus:outline-none"
           placeholder="Type your message..."
           value={input}
           onChange={(e) => setInput(e.target.value)}

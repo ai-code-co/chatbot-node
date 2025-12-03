@@ -47,18 +47,6 @@ const detectGmailIntent = (msg) => {
   );
 };
 
-const extractSendEmailParams = (text) => {
-  const toMatch = text.match(/to\s+([\w.-]+@[\w.-]+\.\w+)/i);
-  const subjectMatch = text.match(/subject\s+"([^"]+)"/i);
-  const bodyMatch = text.match(/body\s+"([^"]+)"/i);
-
-  return {
-    to: toMatch?.[1] || "",
-    subject: subjectMatch?.[1] || "",
-    body: bodyMatch?.[1] || ""
-  };
-};
-
 const model = new ChatOpenAI({
   apiKey: process.env.OPENAI_API_KEY,
   modelName: "gpt-4o",
@@ -69,7 +57,6 @@ const langChain = async (req, res) => {
   try {
     const userMessage = req.body.message;
 
-    /** --- SEND ATTACHMENT IN SAME PROMPT --- */
     const recentFiles = req.app.locals.recentFiles || {};
     const recent = recentFiles[req.ip];
 
@@ -100,14 +87,9 @@ const langChain = async (req, res) => {
 
 
     const previousHistory = await getChatHistory();
-    
-
 
     const uploadedDocsSnapshot = await db.collection("uploaded_docs").get();
     const uploadedDocs = uploadedDocsSnapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-
-    
-
 
     const historyMessages = [];
     previousHistory.forEach((h) => {
@@ -125,7 +107,7 @@ const langChain = async (req, res) => {
     const isDocumentQuery = simpleDocIntent || await detectDocIntent(userMessage);
     const isGmailQuery = detectGmailIntent(userMessage);
     const isConfirm = userMessage.trim().toLowerCase() === "confirm";
-    
+
 
     if (isGmailQuery || isConfirm) {
       try {
