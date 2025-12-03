@@ -1,0 +1,55 @@
+import dotenv from "dotenv";
+dotenv.config();
+
+import { ChatOpenAI } from "@langchain/openai";
+import { HumanMessage, AIMessage } from "@langchain/core/messages";
+import { OpenAIEmbeddings } from "@langchain/openai";
+import { saveChatTurn, getChatHistory } from "../services/chatHistory.js";
+
+
+
+const model = new ChatOpenAI({
+  apiKey: process.env.OPENAI_API_KEY,
+  modelName: "gpt-4o",
+  temperature: 0.7
+});
+
+const embeddings = new OpenAIEmbeddings({
+  model: "text-embedding-3-large"
+});
+
+const agent = model;
+
+
+const langChain = async (req, res) => {
+  try {
+    const userMessage = req.body.message;
+
+    if (!userMessage) {
+      return res.status(400).json({ error: "message field is required" });
+    }
+
+    const previousHistory = await getChatHistory();
+
+    const historyMessages = [];
+    previousHistory.forEach(item => {
+      historyMessages.push(new HumanMessage(item.user));
+      historyMessages.push(new AIMessage(item.bot));
+    });
+
+    const message = new HumanMessage(userMessage);
+    const response = await model.invoke([
+      ...historyMessages,
+      message
+    ]);
+
+    const finalText = response?.content || "No response generated.";
+    await saveChatTurn(userMessage, finalText);
+    return res.status(200).send(finalText);
+
+  } catch (error) {
+    res.status(500).json({ error: "something went wrong" });
+  }
+};
+
+export default langChain;
