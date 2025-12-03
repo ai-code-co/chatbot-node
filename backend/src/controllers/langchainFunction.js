@@ -7,9 +7,8 @@ import { saveChatTurn, getChatHistory, getLastFileUploadEntry } from "../service
 import db from "../memory/firestore.js";
 import { getGmailTools } from "../tools/gmailTools.js";
 
-console.log("📁 langchainFunction.js loaded");
 
-// Detect document-related queries
+
 const detectDocIntent = async (msg) => {
   if (!msg) return false;
 
@@ -32,7 +31,7 @@ const detectDocIntent = async (msg) => {
     const answer = result?.content?.trim().toLowerCase();
     return answer === "yes";
   } catch (err) {
-    console.log("❗ Intent detection error:", err);
+    console.log("Intent detection error:", err);
     return false;
   }
 };
@@ -96,22 +95,20 @@ const langChain = async (req, res) => {
       return res.status(200).send(result);
     }
 
-    console.log("📩 Incoming user message:", userMessage);
-
     if (!userMessage)
       return res.status(400).json({ error: "message field is required" });
 
-    // Load history
-    const previousHistory = await getChatHistory();
-    console.log("📜 Chat history length:", previousHistory.length);
 
-    // Load all uploaded docs
+    const previousHistory = await getChatHistory();
+    
+
+
     const uploadedDocsSnapshot = await db.collection("uploaded_docs").get();
     const uploadedDocs = uploadedDocsSnapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
 
-    console.log("📄 Total uploaded documents:", uploadedDocs.length);
+    
 
-    // Convert history into LLM messages
+
     const historyMessages = [];
     previousHistory.forEach((h) => {
       if (h.user) historyMessages.push(new HumanMessage(h.user));
@@ -120,7 +117,7 @@ const langChain = async (req, res) => {
 
     let promptMessages = [...historyMessages];
 
-    // Check intent
+
     const simpleDocKeywords = ["file", "document", "pdf", "doc", "uploaded"];
     const simpleDocIntent = simpleDocKeywords.some(k =>
       userMessage.toLowerCase().includes(k)
@@ -128,22 +125,18 @@ const langChain = async (req, res) => {
     const isDocumentQuery = simpleDocIntent || await detectDocIntent(userMessage);
     const isGmailQuery = detectGmailIntent(userMessage);
     const isConfirm = userMessage.trim().toLowerCase() === "confirm";
-    console.log("🧠 Detected document intent:", isDocumentQuery);
-    console.log("📧 Gmail intent:", isGmailQuery);
+    
 
     if (isGmailQuery || isConfirm) {
       try {
         const tools = getGmailTools();
-        console.log("📧 Gmail handler engaged");
 
-        // Confirmation Logic
         global.pendingEmails = global.pendingEmails || new Map();
         global.conversationMemory = global.conversationMemory || new Map();
         const id = "global-session";
 
         const lowerMsg = userMessage.toLowerCase();
 
-        // Handle confirmation
         if (lowerMsg.trim() === "confirm") {
           if (!global.pendingEmails.has(id)) {
             const msg = "There is no email waiting for confirmation.";
@@ -170,7 +163,7 @@ const langChain = async (req, res) => {
           }
         }
 
-        // Powerful parsing
+
         const extractEmailDetails = (text) => {
           const toMatch = text.match(/to\s+([\w.-]+@[\w.-]+\.\w+)/i);
           const subjectMatch = text.match(/subject\s+"([^"]+)"/i);
@@ -183,7 +176,7 @@ const langChain = async (req, res) => {
           };
         };
 
-        // SEARCH inbox
+
         if (
           lowerMsg.includes("search") ||
           lowerMsg.includes("find") ||
@@ -204,7 +197,7 @@ const langChain = async (req, res) => {
           return res.status(200).send(result);
         }
 
-        // READ EMAIL (full)
+
         if (
           lowerMsg.includes("read email") ||
           lowerMsg.includes("open email") ||
@@ -235,7 +228,6 @@ const langChain = async (req, res) => {
           return res.status(200).send(finalOutput);
         }
 
-        // SEND or DRAFT email (prepare + confirm)
         const emailObj = extractEmailDetails(userMessage);
 
         if (!emailObj.to || !emailObj.body) {
@@ -257,29 +249,27 @@ const langChain = async (req, res) => {
         return res.status(200).send(confirmationMsg);
 
       } catch (err) {
-        console.log("❌ Gmail handler error:", err);
+        console.log("Gmail handler error:", err);
         return res.status(500).json({ error: "Gmail operation failed" });
       }
     }
 
     let selectedDoc = null;
 
-    // If LLM says message refers to document → use last uploaded file
+
     if (isDocumentQuery) {
       try {
         selectedDoc = await getLastFileUploadEntry();
       } catch (err) {
-        console.log("❌ getLastFileUploadEntry error:", err);
+        console.log("getLastFileUploadEntry error:", err);
       }
 
       if (!selectedDoc && uploadedDocs.length > 0) {
         selectedDoc = uploadedDocs[uploadedDocs.length - 1];
-        console.log("🔎 Fallback to latest uploaded doc:", selectedDoc.filename);
       }
     }
 
     if (selectedDoc) {
-      console.log("📄 Using document:", selectedDoc.filename);
 
       promptMessages.push(
         new HumanMessage(
@@ -297,19 +287,16 @@ const langChain = async (req, res) => {
       promptMessages.push(new HumanMessage(userMessage));
     }
 
-    console.log("🚀 Sending prompt messages to model (message count):", promptMessages.length);
 
     const response = await model.invoke(promptMessages);
     const finalText = response?.content || "No response generated.";
 
-    // Save
     await saveChatTurn(userMessage, finalText, selectedDoc?.id || null, "text");
 
-    console.log("🤖 Final AI response:", finalText);
     return res.status(200).send(finalText);
 
   } catch (err) {
-    console.log("❌ langChain error:", err);
+    console.log("langChain error:", err);
     return res.status(500).json({ error: "Internal server error" });
   }
 };

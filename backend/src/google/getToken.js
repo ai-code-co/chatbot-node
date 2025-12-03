@@ -32,7 +32,7 @@ async function main() {
     scope: SCOPES,
   });
 
-  console.log("\n👉 OPEN THIS URL IN BROWSER:\n");
+  console.log("\n OPEN THIS URL IN BROWSER:\n");
   console.log(authUrl);
 
   const rl = readline.createInterface({
@@ -45,10 +45,10 @@ async function main() {
       const { tokens } = await oAuth2Client.getToken(code);
 
       fs.writeFileSync(tokenPath, JSON.stringify(tokens, null, 2));
-      console.log("\n✅ token.json saved successfully!");
+      console.log("\n token.json saved successfully!");
       rl.close();
     } catch (err) {
-      console.error("❌ Error exchanging code:", err);
+      console.error(" Error exchanging code:", err);
       rl.close();
     }
   });

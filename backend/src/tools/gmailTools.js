@@ -47,7 +47,7 @@ class GmailSearchTool extends Tool {
         ]);
         const gmail = google.gmail({ version: "v1", auth });
 
-        // Auto-expand empty query to search ALL MAIL
+
         const q = (query && query.trim() !== "") ? query : "in:anywhere";
 
         const res = await gmail.users.messages.list({

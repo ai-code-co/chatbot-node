@@ -5,13 +5,10 @@ import { TextLoader } from "@langchain/classic/document_loaders/fs/text";
 import { JSONLoader } from "@langchain/classic/document_loaders/fs/json";
 import { CSVLoader } from "@langchain/community/document_loaders/fs/csv";
 
-console.log("📁 fileProcessing.js loaded");
 
 export async function extractTextFromFile(file) {
-  console.log("🚀 extractTextFromFile called");
 
   const { mimetype, originalname, buffer } = file;
-  console.log("📩 File:", originalname, mimetype);
 
   let loader = null;
 
@@ -27,10 +24,9 @@ export async function extractTextFromFile(file) {
     const docs = await loader.load();
     const text = docs.map((d) => d.pageContent).join("\n\n");
 
-    console.log("✂ Extracted text length:", text.length);
     return text;
   } catch (err) {
-    console.log("❌ Error in extractTextFromFile:", err);
+    console.log("Error in extractTextFromFile:", err);
     return "";
   }
 }

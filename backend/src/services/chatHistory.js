@@ -1,6 +1,6 @@
 import db from "../memory/firestore.js";
 
-console.log("📁 chatHistory.js loaded");
+console.log("chatHistory.js loaded");
 
 export async function saveChatTurn(user, bot, fileId = null, type = "text", filename = null) {
   try {
@@ -13,7 +13,7 @@ export async function saveChatTurn(user, bot, fileId = null, type = "text", file
       timestamp: Date.now()
     });
   } catch (err) {
-    console.log("❌ Error saving chat turn:", err);
+    console.log("Error saving chat turn:", err);
   }
 }
 
@@ -26,12 +26,12 @@ export async function getChatHistory() {
 
     return snapshot.docs.map((d) => d.data());
   } catch (err) {
-    console.log("❌ chatHistory read error:", err);
+    console.log("chatHistory read error:", err);
     return [];
   }
 }
 
-// NO FIRESTORE INDEX REQUIRED
+
 export async function getLastFileUploadEntry() {
   try {
     const snapshot = await db
@@ -52,7 +52,7 @@ export async function getLastFileUploadEntry() {
 
     return { id: doc.id, ...doc.data() };
   } catch (err) {
-    console.log("❌ getLastFileUploadEntry error:", err);
+    console.log("getLastFileUploadEntry error:", err);
     return null;
   }
 }

@@ -7,13 +7,8 @@ const App = () => {
   const [messages, setMessages] = useState([]);
 
   const handleSendMessage = async (inputMessage, files = []) => {
-    console.log("🟦 handleSendMessage called");
-    console.log("📝 Input message:", inputMessage);
-    console.log("📎 Files received by frontend:", files);
-
-    // If files were attached → show them as user's uploaded bubbles
     if (files.length > 0) {
-      console.log("📤 Uploading files to backend...");
+
       files.forEach((file) => {
         setMessages((prev) => [
           ...prev,
@@ -26,31 +21,23 @@ const App = () => {
         ]);
       });
 
-      // Upload files to backend but do NOT show summary
       const formData = new FormData();
       files.forEach((file) => formData.append("files", file));
-      console.log("📦 FormData prepared with files:", formData);
       await uploadFiles(formData);
-      console.log("✅ Files successfully uploaded");
     }
 
     if (inputMessage.trim()) {
-      console.log("💬 Adding user text message to UI");
       setMessages((prev) => [...prev, { sender: "user", text: inputMessage }]);
     }
 
     try {
-      console.log("🌐 Sending message to backend:", inputMessage);
       const res = await sendChatMessage(inputMessage);
-
-      console.log("📥 Backend response received:", res);
 
       const botReply =
         typeof res === "string"
           ? res
           : res?.data?.data || res?.data || "No reply";
 
-      console.log("🤖 Adding bot reply to UI:", botReply);
 
       setMessages((prev) => [
         ...prev,
