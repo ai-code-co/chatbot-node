@@ -69,10 +69,60 @@ const langChain = async (req, res) => {
         return res.status(200).send("I could not detect who to send the file to.");
       }
 
+      const subjectMatch = userMessage.match(/subject\s+"([^"]+)"/i);
+      const bodyMatch = userMessage.match(/body\s+"([^"]+)"/i);
+
+      let subject = subjectMatch ? subjectMatch[1] : "";
+      let body = bodyMatch ? bodyMatch[1] : "";
+
+      // If subject/body missing → generate AI-based summaries from file content
+      if (!subject || !body) {
+        try {
+          const summaryPrompt = [
+            new HumanMessage(
+              `You are an assistant. Summarize the following document.
+
+Document filename: ${recent.filename}
+
+Document text:
+${recent.text}
+
+Requirements:
+1. Produce a one-line concise subject summarizing the document.
+2. Produce a 3–4 line body summary.
+
+Return output ONLY in this JSON format:
+{
+  "subject": "...",
+  "body": "..."
+}`
+            )
+          ];
+
+          const aiResponse = await model.invoke(summaryPrompt);
+
+          // Clean JSON (remove code fences, extra text)
+          let clean = aiResponse.content
+            .replace(/```json/gi, "")
+            .replace(/```/g, "")
+            .trim();
+
+          const parsed = JSON.parse(clean);
+
+          if (!subject) subject = parsed.subject || `Summary of ${recent.filename}`;
+          if (!body) body = parsed.body || `Attached summary for file: ${recent.filename}.`;
+
+        } catch (err) {
+          console.log("❌ Summarization failed, using fallback:", err);
+          if (!subject) subject = `Summary of ${recent.filename}`;
+          if (!body) body = `Here is the attached file: ${recent.filename}`;
+        }
+      }
+
       const emailObj = {
         to: toMatch[1],
-        subject: "Attached file",
-        body: "Here is the file you uploaded.",
+        subject,
+        body,
         filename: recent.filename,
         base64: recent.base64
       };
