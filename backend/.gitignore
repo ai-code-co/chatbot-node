@@ -1,0 +1,6 @@
+.env
+credentials.json
+token.json
+serviceAccountKey.json
+calendar_token.json
+node_modules
