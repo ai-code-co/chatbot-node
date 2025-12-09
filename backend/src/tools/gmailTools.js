@@ -151,6 +151,7 @@ class GmailCreateDraftTool extends Tool {
 
     async _call(input) {
         try {
+            console.log("📤 [GMAIL TOOL] gmail_send_message called with input:", input);
             const { to, subject, body } = JSON.parse(input);
             const auth = await loadAuth([
               "https://www.googleapis.com/auth/gmail.readonly",
@@ -217,14 +218,17 @@ class GmailSendMessageTool extends Tool {
                 .replace(/\+/g, "-")
                 .replace(/\//g, "_");
 
+            console.log("📡 [GMAIL TOOL] Sending email via Gmail API...");
             const res = await gmail.users.messages.send({
                 userId: "me",
                 requestBody: { raw: encodedMessage },
             });
+            console.log("✅ [GMAIL TOOL] Gmail API response:", res?.data);
 
             return JSON.stringify(res.data || {});
         } catch (err) {
-            return "Send failed: " + err.message;
+            console.error("❌ [GMAIL] SEND ERROR:", err.message || err);
+            throw err;
         }
     }
 }
@@ -280,6 +284,7 @@ class GmailSendAttachmentTool extends Tool {
 
 /** Simple sendEmail function used by booking controller */
 export async function sendEmail({ to, subject, text }) {
+    console.log("📤 [GMAIL] sendEmail() called with:", { to, subject });
     const auth = await loadAuth([
         "https://www.googleapis.com/auth/gmail.readonly",
         "https://www.googleapis.com/auth/gmail.modify",
@@ -302,10 +307,12 @@ export async function sendEmail({ to, subject, text }) {
         .replace(/\+/g, "-")
         .replace(/\//g, "_");
 
+    console.log("📡 [GMAIL] Sending email via Gmail API...");
     const res = await gmail.users.messages.send({
         userId: "me",
         requestBody: { raw: encodedMessage },
     });
+    console.log("✅ [GMAIL] Gmail API send response:", res?.data);
 
     return res.data || {};
 }

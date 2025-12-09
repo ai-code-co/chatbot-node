@@ -45,10 +45,7 @@ function authorizeCalendar() {
     ],
   });
 
-  console.log("\n==== GOOGLE CALENDAR AUTH URL ====");
-  console.log(authUrl);
-  console.log("\nOpen this URL in a browser, log in, and paste the ?code= value below.\n");
-
+  
   askForCode(oAuth2Client);
 }
 
@@ -71,9 +68,6 @@ function askForCode(oAuth2Client) {
 
       fs.writeFileSync(TOKEN_PATH, JSON.stringify(tokens, null, 2));
 
-      console.log("\nSUCCESS! Calendar OAuth token saved to:");
-      console.log(TOKEN_PATH);
-      console.log("\nYou can now use Google Calendar API with OAuth2.\n");
 
       process.exit(0);
 

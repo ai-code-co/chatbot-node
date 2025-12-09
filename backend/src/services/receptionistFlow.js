@@ -103,10 +103,61 @@ export function handleAnswer(sessionId, text) {
 
 export async function finalizeBooking(session) {
   const ans = session.answers;
-  // ✅ Safe datetime parsing from natural language
-  const parsedDate = new Date(ans.datetime);
+  console.log("🚀 [FINALIZE] Starting booking with answers:", ans);
 
-  if (isNaN(parsedDate)) {
+  console.log("🕓 [FINALIZE] Raw datetime input:", ans.datetime);
+
+  function parseNaturalDate(input) {
+  const now = new Date();
+  let text = String(input).toLowerCase().trim();
+
+  // Extract time (default 9:00 AM if missing)
+  const timeMatch = text.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)/);
+  let hours = 9;
+  let minutes = 0;
+
+  if (timeMatch) {
+    let h = parseInt(timeMatch[1], 10);
+    const m = timeMatch[2] ? parseInt(timeMatch[2], 10) : 0;
+    const ampm = timeMatch[3];
+
+    if (ampm === "pm" && h !== 12) h += 12;
+    if (ampm === "am" && h === 12) h = 0;
+
+    hours = h;
+    minutes = m;
+  }
+
+
+  if (text.includes("tomorrow")) {
+    const base = new Date(now);
+    base.setDate(base.getDate() + 1);
+    base.setHours(hours, minutes, 0, 0);
+    return base;
+  }
+
+  if (text.includes("today")) {
+    const base = new Date(now);
+    base.setHours(hours, minutes, 0, 0);
+    return base;
+  }
+
+  if (!/\b\d{4}\b/.test(text)) {
+    text = text + " " + now.getFullYear();
+  }
+
+  text = text.replace(/(\d{1,2})\s*(am|pm)/, "$1:00 $2");
+  text = text.replace(/\s+/g, " ");
+
+  const dt = new Date(text);
+  if (isNaN(dt)) return null;
+  return dt;
+}
+
+  const parsedDate = parseNaturalDate(ans.datetime);
+
+  if (!parsedDate) {
+    console.error("❌ [FINALIZE] Invalid datetime after normalization:", ans.datetime);
     return {
       success: false,
       reason: "invalid_datetime",
@@ -114,11 +165,14 @@ export async function finalizeBooking(session) {
     };
   }
 
+  console.log("✅ [FINALIZE] Parsed datetime ISO:", parsedDate.toISOString());
+
   const datetime = parsedDate.toISOString();
   const durationMinutes = 60; // FIXED 1-HOUR APPOINTMENT
 
   // Slot check
   const slot = await checkSlotAvailability(datetime, durationMinutes);
+  console.log("📆 [FINALIZE] Slot availability result:", slot);
 
   if (!slot.available) {
     return {
@@ -137,6 +191,7 @@ export async function finalizeBooking(session) {
     datetime,
     durationMinutes,
   });
+  console.log("✅ [FINALIZE] Calendar event created:", event?.id || event);
 
   function formatDate(dt) {
     const d = new Date(dt);
@@ -154,15 +209,25 @@ export async function finalizeBooking(session) {
 
   // Send confirmation email
   try {
-    await sendEmail({
+    console.log("📨 [EMAIL] Attempting to send to:", ans.email);
+
+    const emailResult = await sendEmail({
       to: ans.email,
       subject: `Appointment Confirmation - ${ans.purpose} - ${formattedDate}`,
       text: `Your appointment has been successfully booked for ${formattedDate}.
 Purpose: ${ans.purpose}
-\n\nDetails:\nName: ${ans.name}\nPhone: ${ans.phone}\n\nThank you!`,
+
+Details:
+Name: ${ans.name}
+Phone: ${ans.phone}
+
+Thank you!`,
     });
+
+    console.log("✅ [EMAIL] Sent successfully:", emailResult);
   } catch (err) {
-    console.error("Email sending failed:", err);
+    console.error("❌ [EMAIL] Sending FAILED:", err);
+    throw err;
   }
 
   return { success: true, event, datetime };

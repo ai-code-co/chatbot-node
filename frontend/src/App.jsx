@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { sendChatMessage, uploadFiles } from "./api";
 import ChatInput from "./components/ChatInput";
 import MessageBubble from "./components/MessageBubble";
@@ -10,6 +10,12 @@ const App = () => {
       text: "Hello! Welcome to our service. I’m your virtual receptionist. How may I assist you today?",
     },
   ]);
+  const [loading, setLoading] = useState(false);
+  const chatEndRef = useRef(null);
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, loading]);
 
   const handleSendMessage = async (inputMessage, files = []) => {
     if (files.length > 0) {
@@ -35,6 +41,8 @@ const App = () => {
       setMessages((prev) => [...prev, { sender: "user", text: inputMessage }]);
     }
 
+    setLoading(true);
+
     try {
       const res = await sendChatMessage(inputMessage);
 
@@ -48,11 +56,14 @@ const App = () => {
         ...prev,
         { sender: "bot", text: botReply },
       ]);
+      setLoading(false);
     } catch (err) {
+      console.error("Chat request failed:", err);
       setMessages((prev) => [
         ...prev,
         { sender: "bot", text: "Error connecting to server." },
       ]);
+      setLoading(false);
     }
   };
 
@@ -60,11 +71,11 @@ const App = () => {
     <div className="h-screen w-full bg-gray-300 flex flex-col">
 
       <div className="p-4 bg-blue-600 text-white font-bold text-xl">
-        LangChain Memory Chatbot
+        Receptionist Chatbot
       </div>
 
 
-      <div className="flex-1  overflow-y-scroll p-4 space-y-3 flex flex-col">
+      <div className="flex-1 overflow-y-scroll p-4 space-y-3 flex flex-col">
         {messages.map((m, idx) => (
           <MessageBubble
             key={idx}
@@ -76,6 +87,14 @@ const App = () => {
             summary={m.summary}
           />
         ))}
+
+        {loading && (
+          <div className="flex items-center gap-2 text-gray-500 text-sm italic">
+            <span className="animate-spin not-italic">⏳</span> Thinking...
+          </div>
+        )}
+
+        <div ref={chatEndRef} />
       </div>
 
 

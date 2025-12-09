@@ -87,12 +87,9 @@ const langChain = async (req, res) => {
   try {
     let userMessage = req.body.message;
 
-    console.log("🟦 User Message:", userMessage);
-    console.log("🟩 detectAppointmentIntent:", detectAppointmentIntent(userMessage));
-    console.log("🟨 Existing session:", !!getSession(req.ip));
-
+  
     if (detectAppointmentIntent(userMessage) || getSession(req.ip)) {
-      console.log("🟪 Entering appointment flow");
+      
       const id = req.ip;
 
       let session = getSession(id);
@@ -140,9 +137,8 @@ const langChain = async (req, res) => {
         console.log("⚠️ AI appointment validation failed, allowing raw input:", err);
       }
 
-      console.log("🟧 handleAnswer called for session:", id);
+      
       const result = handleAnswer(id, userMessage);
-      console.log("🟧 handleAnswer result:", result);
 
       if (result.error === "no_session") {
         const s = startSession(id);
@@ -163,7 +159,7 @@ const langChain = async (req, res) => {
         return res.status(200).send(nextPrompt);
       }
 
-      console.log("🟦 Finalizing booking with answers:", session.answers);
+      
       const booking = await finalizeBooking(session);
       endSession(id);
 
@@ -178,8 +174,6 @@ const langChain = async (req, res) => {
       await saveChatTurn(userMessage, reply, null, "appointment");
       return res.status(200).send(reply);
     }
-
-    console.log("🟥 Not in appointment flow — falling back to normal LLM response.");
 
     const recentFiles = req.app.locals.recentFiles || {};
     const recent = recentFiles[req.ip];
