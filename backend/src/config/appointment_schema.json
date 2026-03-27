@@ -1,0 +1,66 @@
+[
+  {
+    "id": "name",
+    "question": "May I have your full name?",
+    "type": "name",
+    "required": true,
+    "naturalLanguageAllowed": true,
+    "examples": [
+      "Akshay Rawat",
+      "Love Chauhan",
+      "My name is Love Chauhan",
+      "This is Akshay Rawat",
+      "You can call me Love Chauhan"
+    ]
+  },
+  {
+    "id": "phone",
+    "question": "Please provide your phone number.",
+    "type": "phone",
+    "required": true,
+    "naturalLanguageAllowed": true,
+    "constraints": { "digits": 10, "noLeadingZero": true },
+    "examples": [
+      "9876543210",
+      "My number is 9876543210",
+      "You can reach me at 9876543210"
+    ]
+  },
+  {
+    "id": "email",
+    "question": "What is your email address?",
+    "type": "email",
+    "required": true,
+    "naturalLanguageAllowed": true,
+    "examples": [
+      "user@example.com",
+      "My email is user@example.com",
+      "You can mail me at user@example.com"
+    ]
+  },
+  {
+    "id": "purpose",
+    "question": "What is the purpose of your appointment?",
+    "type": "text",
+    "required": true,
+    "naturalLanguageAllowed": true,
+    "examples": [
+      "General consultation",
+      "I want to discuss a project",
+      "This is regarding a job interview"
+    ]
+  },
+  {
+    "id": "datetime",
+    "question": "What date and time would you like the appointment?",
+    "type": "datetime",
+    "required": true,
+    "naturalLanguageAllowed": true,
+    "constraints": { "minHour": 9, "maxHour": 18 },
+    "examples": [
+      "14 Dec 4 PM",
+      "Tomorrow at 11 AM",
+      "Book it for 10am on Monday"
+    ]
+  }
+]
